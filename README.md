@@ -7,7 +7,7 @@
 模拟客户为拾琢金工维修部。饰件来料签收、镶石与抛光工艺、工期区间、客户承诺票；贵重石拆装缺双见证禁止出承诺。
 
 - 饰件签收 `pieces`，字段为 `description`（封袋明细）、`mass_g`（总重（g））、`stone_count`（贵重石数）、`seal`（收件封签）、`arrived`（签收日）。模型约束位于 `backend/domain/pieces_model.py`，规则位于 `pieces_service.py`。
-- 工序与双见证 `bench_steps`，字段为 `piece`（饰件编号）、`operation`（工序）、`minutes`（工台分钟）、`first_witness`（第一见证）、`second_witness`（第二见证）。模型约束位于 `backend/domain/bench_steps_model.py`，规则位于 `bench_steps_service.py`。
+- 工序与双见证 `bench_steps`，字段为 `piece`（饰件编号）、`operation`（工序）、`minutes`（工台分钟）、`first_witness`（第一见证）、`second_witness`（第二见证）、`review_state`（工时放行：已核准/待复核/已退回）、`revision`（工时版本，更正即 +1）、`screening`（预筛证据）、`review_note`（复核/退回说明）。模型约束位于 `backend/domain/bench_steps_model.py`，规则位于 `bench_steps_service.py`，预筛统计位于 `screening.py`。
 - 工期区间 `lead_windows`，字段为 `piece`（饰件编号）、`backlog`（当前排队单数）、`signature`（工序快照）、`lower_days`（P20 日数）、`upper_days`（P80 日数）、`coverage`（留出覆盖）、`evidence`（模型计算）。模型约束位于 `backend/domain/lead_windows_model.py`，规则位于 `lead_windows_service.py`。
 - 客户承诺票 `promise_tickets`，字段为 `piece`（饰件编号）、`estimate`（换算凭证）、`bench`（工台）、`start_day`（开工日）、`end_day`（承诺最晚日）、`state`（状态）、`previous`（上一张票）、`reason`（修订原因）。模型约束位于 `backend/domain/promise_tickets_model.py`，规则位于 `promise_tickets_service.py`。
 
@@ -52,7 +52,7 @@ Compose 运行 Nginx、Python FastAPI、独立 Redis 消费进程、SQL 数据�
 | 业务任务 | FastAPI 路由 | 页面 |
 |---|---|---|
 | 饰件签收 | `/pieces` /pieces/receive | `frontend/src/pages/pieces.js` |
-| 工序与双见证 | `/bench_steps` /bench_steps/add-operation，/bench_steps/witness-stone | `frontend/src/pages/bench_steps.js` |
+| 工序与双见证 | `/bench_steps` /bench_steps/add-operation，/bench_steps/correct-minutes，/bench_steps/review-step，/bench_steps/witness-stone，/bench_steps/screening | `frontend/src/pages/bench_steps.js` |
 | 工期区间 | `/lead_windows` /lead_windows/fit-window，/lead_windows/save-window | `frontend/src/pages/lead_windows.js` |
 | 客户承诺票 | `/promise_tickets` /promise_tickets/issue-ticket，/promise_tickets/revise-ticket | `frontend/src/pages/promise_tickets.js` |
 
@@ -67,3 +67,14 @@ SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES module
 工台 A/B 每个日历日仅接受一张现行票。签发区间从开工日开始，用 P80 日数折成闭区间。模型采用小店历史中的总工台分钟、饰件总重、贵重石数、排队单数，签发前复核工序快照和贵重石见证。日期重叠或重复签发返回明确原因。重排保留前序票编号、修订理由和原窗口，只有新窗口满足全部规则后同时更新状态。日期占用条和分位范围条直接读取后端记录。
 
 演示文案不含个人姓名、地址、付款或实物运输信息。三个角色状态映射分别见 `backend/core/roles.py` 与 `frontend/src/store.js`；市面实际工期以诊断和双方约定为准。
+
+## 工时预筛与放行
+
+店员可能记错工台分钟，工序登记后先在工序页自动预筛，再决定能否进入估工期与签票。
+
+1. 预筛只取**班长已核准**的**同类工序**样本，并自动排除本件；正常工时范围为样本均值 ±2 个样本标准差，少于 3 条样本不出范围，直接转班长复核。
+2. 落入范围自动判为已核准放行；超范围或样本太少判为待复核，由班长在 `review-step` 手动核准或退回。退回件保留退回说明，等店员更正后重新预筛。
+3. 一件饰件只要还有工序未核准，整件**暂缓估工期与签票**；双见证不受影响，照常登记。放行状态为每件每工序独立维护，核准一件不会替其他件自动放行。
+4. `correct-minutes` 更正工时后，旧核准与旧判定立即失效并重新预筛；`revision` 进入工序快照哈希，因此**改回原数**同样使旧区间、旧票失效，重算前一直暂缓。
+5. 更正与签票共用同一把 Postgres 事务级咨询锁（`backend/domain/locks.py`）：票先签出则该件工时被锁定、更正被拒；更正先落账则工序快照变化，旧估算在签票校验处被挡住，必须重算后再签。
+

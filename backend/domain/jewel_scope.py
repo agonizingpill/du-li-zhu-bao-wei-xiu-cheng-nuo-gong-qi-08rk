@@ -6,7 +6,9 @@ from sqlalchemy import text
 
 from core.records import get, insert, need, scan, update
 from domain.bench_steps_model import bench_steps
+from domain.bench_steps_service import require_piece_released
 from domain.lead_windows_model import lead_windows
+from domain.locks import TICKET_LOCK
 from domain.pieces_model import pieces
 from domain.promise_tickets_model import promise_tickets
 
@@ -15,17 +17,19 @@ BENCHES = {'BENCH-A', 'BENCH-B'}
 
 def scope_for(conn,piece):
     operations = [row for row in scan(conn,bench_steps) if row['piece']==piece['code']]
-    payload = [[row['code'],row['operation'],row['minutes']] for row in operations]
+    # revision 进入快照：任何工时更正（含改回原数）都会改变签名，使旧区间无法继续使用。
+    payload = [[row['code'],row['operation'],row['minutes'],row['revision']] for row in operations]
     return operations,sha256(json.dumps(payload,ensure_ascii=False).encode()).hexdigest()
 
 
 def issue_ticket(conn,data,previous=None,reason=None):
-    # All publications take the same short transaction lock before checking bench occupancy.
-    conn.execute(text('SELECT pg_advisory_xact_lock(108812)'))
+    # 与工时更正共用同一把短事务锁，串行化两类冲突操作。
+    conn.execute(text('SELECT pg_advisory_xact_lock(:id)'), {'id': TICKET_LOCK})
     estimate = get(conn,lead_windows,data.estimate,lock=True)
     piece = get(conn,pieces,estimate['piece'],lock=True)
     operations,signature = scope_for(conn,piece)
     need(signature == estimate['signature'],'工序已经变化，须刷新估算')
+    require_piece_released(conn, piece, '工时尚未全部放行，暂缓签票')
     for row in operations:
         if piece['stone_count'] and row['operation']=='镶石拆装':
             first,second = row['first_witness'],row['second_witness']

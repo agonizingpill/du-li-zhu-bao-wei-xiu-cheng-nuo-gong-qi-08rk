@@ -1,11 +1,8 @@
-from sqlalchemy import select
-
 from core.queueing import submit, result
 from core.records import get, insert, need, scan, update
-from domain.pieces_model import pieces
-from domain.bench_steps_model import bench_steps
+from domain.bench_steps_service import require_piece_released
 from domain.lead_windows_model import lead_windows
-from domain.promise_tickets_model import promise_tickets
+from domain.pieces_model import pieces
 
 
 def fit_window(conn, user, data):
@@ -14,6 +11,7 @@ def fit_window(conn, user, data):
     need(0 <= data.backlog <= 24,'当前排队单数须在 0–24')
     detail,signature = scope_for(conn,piece)
     need(detail,'先登记至少一道工序')
+    require_piece_released(conn, piece, '工时尚未放行，暂缓估工期')
     minutes = sum(row['minutes'] for row in detail)
     need(minutes <= 360,'工台分钟超过历史支持范围')
     return submit(user,{'piece':piece['code'],'signature':signature,'minutes':minutes,

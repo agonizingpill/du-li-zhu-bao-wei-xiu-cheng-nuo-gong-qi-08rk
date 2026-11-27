@@ -84,3 +84,15 @@ body { --paper:oklch(91% .017 54); --sheet:oklch(96% .015 69); --tint:oklch(85% 
 .occupied i { background:var(--accent);width:min(.62rem,4vw); }
 .range-track { display:flex;gap:.55rem;align-items:center;color:var(--accent);max-width:32rem;font-weight:700; }
 .range-track i { background:var(--accent);height:4px;flex:1; }
+.screening-panel { margin:.5rem 0 1.2rem;padding:.95rem 1.1rem;border:1px solid var(--line);background:var(--sheet); }
+.screening-panel h2 { margin:0 0 .35rem;font-size:clamp(1.05rem,1.8vw,1.45rem); }
+.panel-note { color:var(--soft);font-size:.85rem;max-width:72ch; }
+.hold-banner { margin:.45rem 0;padding:.5rem .7rem;border-inline-start:4px solid oklch(45% .17 28);background:oklch(92% .05 35);font-weight:650; }
+.screen-group { padding:.5rem 0;border-block-start:1px solid var(--line); }
+.screen-group h3 { display:flex;flex-wrap:wrap;gap:.6rem;align-items:baseline;margin:.35rem 0; }
+.screen-group h3 small { color:var(--soft);font-weight:400;font-size:.78rem; }
+.badge { display:inline-flex;flex-direction:column;gap:.15rem;padding:.18rem .55rem;border-radius:999px;font-size:.82rem;font-weight:700;white-space:normal; }
+.badge.已核准 { background:oklch(88% .09 150);color:oklch(35% .12 150); }
+.badge.待复核 { background:oklch(90% .07 85);color:oklch(38% .11 80); }
+.badge.已退回 { background:oklch(88% .1 28);color:oklch(40% .16 28); }
+.badge em { font-style:normal;font-weight:400;font-size:.76rem;opacity:.85; }

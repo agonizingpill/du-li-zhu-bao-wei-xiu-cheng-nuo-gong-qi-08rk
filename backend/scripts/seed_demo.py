@@ -13,6 +13,9 @@ def seed():
                 if present is None:
                     conn.execute(table.insert().values(**row))
             sizes[table.name] = conn.scalar(select(func.count()).select_from(table))
+        # 用真实预筛逻辑补全筛查证据，避免手工统计与接口结果不一致。
+        from domain.bench_steps_service import rebuild_screening
+        rebuild_screening(conn)
     return sizes
 
 if __name__ == '__main__':

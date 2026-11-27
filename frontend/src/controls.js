@@ -5,6 +5,9 @@ import {status} from './widgets.js';
 
 const fallback = field => field.kind === 'token' ? evidence.get() : field.initial;
 function input(field) {
+  if (field.kind === 'select') return el('select', {name:field.name},
+    field.options.map(option => el('option',{value:option,
+      selected: fallback(field) === option ? '' : undefined},option)));
   if (field.kind === 'bool') return el('select', {name:field.name},
     el('option',{value:'true', selected:fallback(field) === true ? '' : undefined},'是'),
     el('option',{value:'false', selected:fallback(field) === false ? '' : undefined},'否'));

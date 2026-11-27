@@ -6,7 +6,7 @@ from core.db import transaction
 from core.records import scan
 from domain import bench_steps_service as service
 from domain.bench_steps_model import bench_steps
-from domain.bench_steps_schemas import AddOperation, WitnessStone
+from domain.bench_steps_schemas import AddOperation, CorrectMinutes, ReviewStep, WitnessStone
 
 router = APIRouter()
 
@@ -14,6 +14,12 @@ router = APIRouter()
 def list_bench_steps(user=Depends(actor)):
     with transaction() as conn:
         return scan(conn, bench_steps)
+
+
+@router.get('/bench_steps/screening')
+def screening(user=Depends(actor)):
+    with transaction() as conn:
+        return service.screening_report(conn)
 
 
 @router.post('/bench_steps/add-operation')
@@ -31,4 +37,22 @@ def witness_stone(data: WitnessStone, user=Depends(actor)):
     with transaction() as conn:
         output = service.witness_stone(conn, user, data)
         record(conn, user, 'bench_steps.witness_stone')
+        return output
+
+
+@router.post('/bench_steps/correct-minutes')
+def correct_minutes(data: CorrectMinutes, user=Depends(actor)):
+    allow(user, ('operator', 'reviewer'))
+    with transaction() as conn:
+        output = service.correct_minutes(conn, user, data)
+        record(conn, user, 'bench_steps.correct_minutes')
+        return output
+
+
+@router.post('/bench_steps/review-step')
+def review_step(data: ReviewStep, user=Depends(actor)):
+    allow(user, ('reviewer',))
+    with transaction() as conn:
+        output = service.review_step(conn, user, data)
+        record(conn, user, 'bench_steps.review_step')
         return output
